@@ -1,25 +1,24 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PRODUCTS, CATEGORIES } from "../data/catalog";
+import { useProducts } from "../context/ProductsContext";
 import ProductCard from "./ProductCard";
 import SmartImage from "./SmartImage";
 import "../styles/products.css";
 
 const Products = () => {
+  const { products: PRODUCTS, categories: CATEGORIES } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
   const initialCat = searchParams.get("category") || "All";
 
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [selectedCategory, setSelectedCategory] = useState(
-    CATEGORIES.includes(initialCat) ? initialCat : "All"
-  );
+  const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [sortBy, setSortBy] = useState("featured");
 
   useEffect(() => {
     setSearchQuery(searchParams.get("q") || "");
     const cat = searchParams.get("category");
-    if (cat && CATEGORIES.includes(cat)) {
+    if (cat) {
       setSelectedCategory(cat);
     }
   }, [searchParams]);
@@ -39,10 +38,10 @@ const Products = () => {
       const matchSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
-        p.scientificName.toLowerCase().includes(q) ||
+        (p.scientificName || "").toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        p.origin.toLowerCase().includes(q) ||
-        p.shortDescription.toLowerCase().includes(q);
+        (p.origin || "").toLowerCase().includes(q) ||
+        (p.shortDescription || "").toLowerCase().includes(q);
       return matchCategory && matchSearch;
     });
 
@@ -53,7 +52,7 @@ const Products = () => {
     }
 
     return list;
-  }, [searchQuery, selectedCategory, sortBy]);
+  }, [PRODUCTS, searchQuery, selectedCategory, sortBy]);
 
   return (
     <div id="products">

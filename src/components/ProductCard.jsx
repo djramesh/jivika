@@ -22,7 +22,7 @@ const ProductCard = ({ product }) => {
           />
         </Link>
         <div className="jv-product-card__badges">
-          <span className="jv-product-card__badge">{product.badge}</span>
+          {product.badge && <span className="jv-product-card__badge">{product.badge}</span>}
           <button
             type="button"
             className={`jv-product-card__wish ${isWishlisted ? "is-active" : ""}`}
@@ -77,10 +77,11 @@ const ProductCard = ({ product }) => {
             <button
               type="button"
               className="jv-add-btn"
+              disabled={product.inStock === false}
               onClick={() => addToCart(product, selectedVariant, 1)}
             >
               <i className="bi bi-bag-plus" />
-              Add
+              {product.inStock === false ? "Sold Out" : "Add"}
             </button>
           </div>
         </div>

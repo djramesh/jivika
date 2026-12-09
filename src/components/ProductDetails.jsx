@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
-import { PRODUCTS, getProductById } from "../data/catalog";
+import { useProducts } from "../context/ProductsContext";
 import { useCart } from "../context/CartContext";
 import SmartImage from "./SmartImage";
 import ProductCard from "./ProductCard";
@@ -10,6 +10,7 @@ const ProductDetails = () => {
   const { productId } = useParams();
   const location = useLocation();
   const { addToCart, openCart, wishlist, toggleWishlist } = useCart();
+  const { products: PRODUCTS, getProductById, loading } = useProducts();
 
   const product = getProductById(productId) || location.state?.product;
 
@@ -23,6 +24,14 @@ const ProductDetails = () => {
     setSelectedVariantIdx(0);
     setQuantity(1);
   }, [productId]);
+
+  if (!product && loading) {
+    return (
+      <div className="jv-container py-5 text-center" style={{ minHeight: "60vh" }}>
+        <div className="spinner-border text-success" role="status" aria-label="Loading product" />
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -150,18 +159,27 @@ const ProductDetails = () => {
             </p>
 
             <div className="d-flex align-items-center gap-3 mb-3">
-              <span className="small fw-semibold text-success">
-                <i className="bi bi-check-circle-fill me-1" />
-                In Stock
-              </span>
+              {product.inStock !== false ? (
+                <span className="small fw-semibold text-success">
+                  <i className="bi bi-check-circle-fill me-1" />
+                  In Stock
+                </span>
+              ) : (
+                <span className="small fw-semibold text-danger">
+                  <i className="bi bi-x-circle-fill me-1" />
+                  Out of Stock
+                </span>
+              )}
               <span className="text-muted small">• Single-Origin Harvest</span>
             </div>
 
             {/* Product Meta */}
             <div className="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
-              <span className="small text-muted">
-                SKU: <strong className="text-dark">{activeVariant.sku}</strong>
-              </span>
+              {activeVariant.sku && (
+                <span className="small text-muted">
+                  SKU: <strong className="text-dark">{activeVariant.sku}</strong>
+                </span>
+              )}
               <span
                 className="badge rounded-pill"
                 style={{ background: "var(--accent-leaf-soft)", color: "var(--accent-leaf)" }}
@@ -218,6 +236,7 @@ const ProductDetails = () => {
               <button
                 type="button"
                 className="jv-btn jv-btn-primary flex-grow-1"
+                disabled={product.inStock === false}
                 onClick={() => addToCart(product, activeVariant, quantity)}
               >
                 <i className="bi bi-bag-plus" />
@@ -227,6 +246,7 @@ const ProductDetails = () => {
               <button
                 type="button"
                 className="jv-btn jv-btn-gold"
+                disabled={product.inStock === false}
                 onClick={handleBuyNow}
               >
                 Order Now
@@ -246,7 +266,7 @@ const ProductDetails = () => {
 
             {/* Key Highlights */}
             <ul className="list-unstyled mb-4">
-              {product.highlights.map((item, idx) => (
+              {(product.highlights || []).map((item, idx) => (
                 <li key={idx} className="d-flex align-items-start gap-2 mb-2 small">
                   <i className="bi bi-check-circle-fill text-success mt-1" />
                   <span>{item}</span>
@@ -259,7 +279,7 @@ const ProductDetails = () => {
               Product Specifications
             </h2>
             <div className="jv-pdp-specs mb-4">
-              {product.specs.map((spec, idx) => (
+              {(product.specs || []).map((spec, idx) => (
                 <div key={idx} className="jv-pdp-spec-row">
                   <span className="text-muted">{spec.label}</span>
                   <strong className="text-end">{spec.value}</strong>

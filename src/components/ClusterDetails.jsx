@@ -1,12 +1,13 @@
 import { useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
-import { PRODUCTS } from "../data/catalog";
+import { useProducts } from "../context/ProductsContext";
 import ProductCard from "./ProductCard";
 import SmartImage from "./SmartImage";
 import "../styles/clusterDetails.css";
 
 function ClusterDetails() {
   const { clusterId } = useParams();
+  const { products: PRODUCTS } = useProducts();
 
   useEffect(() => {
     const sectionIds = {

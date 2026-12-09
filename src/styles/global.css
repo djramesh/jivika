@@ -1,1 +1,8 @@
 /* Global overrides kept minimal; core tokens live in src/styles/design-system.css */
+/* Out-of-stock: disabled add/order buttons */
+.jv-btn:disabled,
+.jv-add-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}

@@ -4,10 +4,12 @@ import Hero from "./Hero";
 import ProductCard from "./ProductCard";
 import PartnerLogos from "./Partnering-logo";
 import SmartImage from "./SmartImage";
-import { PRODUCTS, CATEGORIES, CLUSTERS, IMPACT_METRICS } from "../data/catalog";
+import { CLUSTERS, IMPACT_METRICS } from "../data/catalog";
+import { useProducts } from "../context/ProductsContext";
 import "../styles/home.css";
 
 const Home = () => {
+  const { products: PRODUCTS, categories: CATEGORIES } = useProducts();
   const [activeCategory, setActiveCategory] = useState("All");
 
   const filteredProducts =
