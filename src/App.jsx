@@ -1,4 +1,5 @@
-import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { CartProvider, useCart } from "./context/CartContext";
 import "./styles/global.css";
 import Navbar from "./components/Navbar";
@@ -13,6 +14,9 @@ import Gallery from "./components/Gallery";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import CartDrawer from "./components/CartDrawer";
+
+// Seller Hub (demo admin) is loaded only when someone opens /admin.
+const AdminApp = lazy(() => import("./admin/AdminApp"));
 
 const ToastNotification = () => {
   const { toast, dismissToast, openCart } = useCart();
@@ -42,6 +46,18 @@ const ToastNotification = () => {
 };
 
 function App() {
+  const { pathname } = useLocation();
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return (
+      <Suspense fallback={<div className="d-flex justify-content-center align-items-center" style={{ minHeight: "100vh" }}><div className="spinner-border text-success" role="status" aria-label="Loading Seller Hub" /></div>}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminApp />} />
+        </Routes>
+      </Suspense>
+    );
+  }
+
   return (
     <CartProvider>
       <div className="app-container">
