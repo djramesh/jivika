@@ -3,13 +3,15 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import SmartImage from "./SmartImage";
+import { currency } from "../data/api";
 import "../styles/productCard.css";
 
 const ProductCard = ({ product }) => {
   const { addToCart, wishlist, toggleWishlist } = useCart();
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
   const selectedVariant = product.variants[selectedVariantIdx] || product.variants[0];
-  const isWishlisted = wishlist.includes(product.id);
+  const isWishlisted = wishlist.includes(String(product.id));
+  const canBuy = selectedVariant.price > 0 && selectedVariant.stock > 0;
 
   return (
     <article className="jv-product-card">
@@ -62,7 +64,7 @@ const ProductCard = ({ product }) => {
 
         <div className="jv-product-card__footer">
           <span className="small text-muted fw-semibold">
-            {selectedVariant.label}
+            {selectedVariant.price > 0 ? currency.format(selectedVariant.price) : 'Price on request'}
           </span>
 
           <div className="jv-product-card__actions">
@@ -77,11 +79,11 @@ const ProductCard = ({ product }) => {
             <button
               type="button"
               className="jv-add-btn"
-              disabled={product.inStock === false}
+              disabled={!canBuy}
               onClick={() => addToCart(product, selectedVariant, 1)}
             >
               <i className="bi bi-bag-plus" />
-              {product.inStock === false ? "Sold Out" : "Add"}
+              {canBuy ? 'Add' : 'Unavailable'}
             </button>
           </div>
         </div>

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAdmin } from "../AdminStore";
 import { EmptyState, Modal, PageHeader, StatusPill } from "../ui";
-import { NEXT_STATUS, ORDER_STATUSES, formatDate, inr } from "../demoData";
+import { NEXT_STATUS, ORDER_STATUSES, formatDate, inr } from "../storeData";
 
 const PAGE_SIZE = 20;
 const STEPS = ["Pending", "Packed", "Shipped", "Delivered"];
@@ -15,9 +15,23 @@ const NEXT_ACTION_LABEL = {
 
 function OrderDetail({ order, onClose, onStatus }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [tracking, setTracking] = useState(order.tracking || { courier: '', number: '', url: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const next = NEXT_STATUS[order.status];
   const stepIndex = STEPS.indexOf(order.status);
   const isCod = order.paymentMethod === "Cash on Delivery";
+  const canCancel = ['Awaiting Payment', 'Pending', 'Packed'].includes(order.status);
+
+  async function changeStatus(status) {
+    setBusy(true);
+    setError('');
+    try {
+      await onStatus(status, status === 'Shipped' ? tracking : undefined);
+      setConfirmCancel(false);
+    } catch (error) { setError(error.message); }
+    finally { setBusy(false); }
+  }
 
   return (
     <Modal
@@ -25,22 +39,22 @@ function OrderDetail({ order, onClose, onStatus }) {
       title={`Order ${order.id}`}
       onClose={onClose}
       footer={
-        order.status === "Cancelled" || order.status === "Delivered" ? null : (
+        !next && !canCancel ? null : (
           <>
             {confirmCancel ? (
               <>
-                <span className="adm-muted me-auto small">Cancel this order?</span>
+                <span className="adm-muted me-auto small">{order.paymentStatus === 'Paid' ? 'Cancel this order and mark it for a Razorpay refund?' : 'Cancel this order?'}</span>
                 <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setConfirmCancel(false)}>No</button>
-                <button type="button" className="adm-btn adm-btn--danger" onClick={() => onStatus("Cancelled")}>Yes, cancel</button>
+                <button type="button" className="adm-btn adm-btn--danger" disabled={busy} onClick={() => changeStatus("Cancelled")}>Yes, cancel</button>
               </>
             ) : (
               <>
-                <button type="button" className="adm-btn adm-btn--ghost me-auto" onClick={() => setConfirmCancel(true)}>
+                {canCancel && <button type="button" className="adm-btn adm-btn--ghost me-auto" disabled={busy} onClick={() => setConfirmCancel(true)}>
                   Cancel order
-                </button>
+                </button>}
                 {next && (
-                  <button type="button" className="adm-btn adm-btn--primary" onClick={() => onStatus(next)}>
-                    <i className={`bi ${NEXT_ACTION_LABEL[order.status].icon}`} /> {NEXT_ACTION_LABEL[order.status].label}
+                  <button type="button" className="adm-btn adm-btn--primary" disabled={busy || (next === 'Shipped' && (!tracking.courier.trim() || !tracking.number.trim()))} onClick={() => changeStatus(next)}>
+                    <i className={`bi ${NEXT_ACTION_LABEL[order.status].icon}`} /> {isCod && next === 'Delivered' ? 'Mark delivered and cash received' : NEXT_ACTION_LABEL[order.status].label}
                   </button>
                 )}
               </>
@@ -55,7 +69,7 @@ function OrderDetail({ order, onClose, onStatus }) {
           <span className="adm-muted small">{new Date(order.date).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
         </div>
 
-        {order.status !== "Cancelled" && (
+        {stepIndex >= 0 && (
           <ol className="adm-steps" aria-label="Order progress">
             {STEPS.map((s, i) => (
               <li key={s} className={i <= stepIndex ? "is-done" : ""} aria-current={i === stepIndex ? "step" : undefined}>
@@ -68,13 +82,16 @@ function OrderDetail({ order, onClose, onStatus }) {
 
         <h3 className="adm-detail__h">Buyer</h3>
         <p className="mb-0"><strong>{order.customer}</strong></p>
+        {order.sellerName && <p className="adm-muted mb-0 small">Producer group: {order.sellerName}</p>}
+        <p className="adm-muted mb-0 small">{order.address}</p>
         <p className="adm-muted mb-0 small">{order.city}</p>
-        <p className="adm-muted small">{order.phone}</p>
+        <p className="adm-muted small">{order.phone} · {order.email}</p>
+        {order.notes && <p className="adm-muted small">Delivery notes: {order.notes}</p>}
 
         <h3 className="adm-detail__h">Items</h3>
         <ul className="adm-lineitems">
           {order.items.map((it) => (
-            <li key={it.productId}>
+            <li key={`${it.productId}-${it.variantId}`}>
               <div>
                 <strong>{it.name}</strong>
                 <small>{it.unit} × {it.qty}</small>
@@ -100,6 +117,16 @@ function OrderDetail({ order, onClose, onStatus }) {
         {isCod && order.paymentStatus === "Pending" && (
           <p className="adm-hint mt-2 mb-0">The courier collects {inr(order.total)} in cash when this order is delivered.</p>
         )}
+        {order.paymentReference && <p className="adm-hint">Razorpay reference: {order.paymentReference}</p>}
+        {order.paymentStatus === 'Refund pending' && <p className="adm-hint">Issue the full refund in Razorpay using the payment reference. The order updates when Razorpay confirms it.</p>}
+        {next === 'Shipped' && <div className="adm-form mt-3">
+          <h3 className="adm-detail__h">Courier tracking</h3>
+          {Object.entries({ courier: 'Courier', number: 'Tracking number', url: 'Tracking URL (optional)' }).map(([key, label]) => (
+            <label className="adm-label" key={key}>{label}<input className="adm-input" value={tracking[key]} onChange={(event) => setTracking({ ...tracking, [key]: event.target.value })} /></label>
+          ))}
+        </div>}
+        {order.tracking && <p className="adm-hint mt-3">{order.tracking.courier} · {order.tracking.url ? <a href={order.tracking.url} target="_blank" rel="noreferrer">{order.tracking.number}</a> : order.tracking.number}</p>}
+        {error && <p className="adm-error" role="alert">{error}</p>}
       </div>
     </Modal>
   );
@@ -235,7 +262,7 @@ export default function OrdersAdmin() {
           key={open.id}
           order={open}
           onClose={() => setParam("open", "")}
-          onStatus={(s) => setOrderStatus(open.id, s)}
+          onStatus={(status, tracking) => setOrderStatus(open.id, status, tracking)}
         />
       )}
     </>

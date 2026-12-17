@@ -14,8 +14,9 @@ import Gallery from "./components/Gallery";
 import Contact from "./components/Contact";
 import Footer from "./components/Footer";
 import CartDrawer from "./components/CartDrawer";
+import OrderTracking from "./components/OrderTracking";
 
-// Seller Hub (demo admin) is loaded only when someone opens /admin.
+// Seller Hub is loaded when someone opens /admin.
 const AdminApp = lazy(() => import("./admin/AdminApp"));
 
 const ToastNotification = () => {
@@ -74,6 +75,7 @@ function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/cluster/:clusterId" element={<ClusterDetails />} />
             <Route path="/product-details/:productId" element={<ProductDetails />} />
+            <Route path="/order/:id" element={<OrderTracking />} />
           </Routes>
         </main>
         <Footer />

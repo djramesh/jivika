@@ -12,7 +12,7 @@ import {
   lastMonths,
   monthLabel,
   monthlyTotals,
-} from "../demoData";
+} from "../storeData";
 
 const pctChange = (now, before) => (before > 0 ? ((now - before) / before) * 100 : null);
 
@@ -84,7 +84,7 @@ export default function Dashboard() {
         subtitle={
           pending > 0
             ? `You have ${pending} new order${pending > 1 ? "s" : ""} waiting to be packed.`
-            : "All orders are on their way. Nice work."
+            : "No orders are waiting to be packed."
         }
         actions={
           <>

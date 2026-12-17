@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Jeevika Seller Hub (demo admin) — builds on tokens in design-system.css
+   Jeevika Seller Hub — builds on tokens in design-system.css
    ========================================================================== */
 
 .adm-shell,
@@ -282,7 +282,7 @@
   }
   .adm-bottomnav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(var(--adm-nav-items, 4), 1fr);
     position: fixed;
     left: 0;
     right: 0;

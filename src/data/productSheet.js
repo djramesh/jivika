@@ -1,9 +1,5 @@
 /**
- * Products are managed in a Google Sheet (no database / backend).
- *
- * Setup: in the Google Sheet, File → Share → Publish to web → choose the
- * "Products" tab and "Comma-separated values (.csv)" → Publish, then paste the
- * link below. While this is empty, the site uses the built-in list in catalog.js.
+ * Published Jeevika catalog source and CSV parsing for the database importer.
  */
 export const PRODUCTS_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTYE7POoK6PneB7Px_KnlnBhDnl9y0nZHebhLvZGeweWRccbwiZI_aaSbOl7aiIzPKWPAYs8lOf7Lll/pub?output=csv";
 
@@ -109,8 +105,8 @@ function rowToProduct(get, index) {
   const slug = slugify(name) || `product-${index + 1}`;
 
   const variants = lines(get("packsizes")).map((entry, i) => {
-    const [label, sku = ""] = entry.split("|").map((s) => s.trim());
-    return { id: `${slug}-${i + 1}`, label, sku, price: 0, mrp: 0 };
+    const [label, sku = "", price = "", mrp = "", stock = ""] = entry.split("|").map((s) => s.trim());
+    return { id: `${slug}-${i + 1}`, label, sku, price: Number(price), mrp: Number(mrp), stock: Number(stock) };
   });
 
   const specs = lines(get("specs")).map((entry) => {
@@ -142,7 +138,7 @@ function rowToProduct(get, index) {
 }
 
 /** Converts the sheet's CSV text into the product objects the pages use. */
-export function csvToProducts(csvText) {
+export function csvToProducts(csvText, { includeHidden = false } = {}) {
   const [headerRow, ...dataRows] = parseCsv(csvText);
   if (!headerRow) throw new Error("Product sheet is empty");
 
@@ -164,7 +160,7 @@ export function csvToProducts(csvText) {
     seenIds.add(String(uniqueId));
     product.id = uniqueId;
 
-    if (!product.hidden) products.push(product);
+    if (includeHidden || !product.hidden) products.push(product);
   });
   return products;
 }

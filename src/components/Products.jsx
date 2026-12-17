@@ -6,7 +6,7 @@ import SmartImage from "./SmartImage";
 import "../styles/products.css";
 
 const Products = () => {
-  const { products: PRODUCTS, categories: CATEGORIES } = useProducts();
+  const { products: PRODUCTS, categories: CATEGORIES, error, loading, refresh } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
   const initialCat = searchParams.get("category") || "All";
@@ -140,7 +140,8 @@ const Products = () => {
             )}
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {error && <p role="alert">{error} <button className="btn btn-link" onClick={refresh}>Retry</button></p>}
+          {loading ? <p role="status">Loading the marketplace…</p> : filteredProducts.length === 0 && !error ? (
             <div
               className="text-center py-5 px-3 rounded-4"
               style={{ background: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}

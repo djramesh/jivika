@@ -7,6 +7,7 @@ import Dashboard from "./pages/Dashboard";
 import ProductsAdmin from "./pages/ProductsAdmin";
 import OrdersAdmin from "./pages/OrdersAdmin";
 import Revenue from "./pages/Revenue";
+import Sellers from "./pages/Sellers";
 import logo from "../assets/jeevika-logo.png";
 import "./admin.css";
 
@@ -18,35 +19,17 @@ const NAV = [
 ];
 
 function RequireAuth({ children }) {
-  const { session } = useAdmin();
+  const { session, checking } = useAdmin();
   const location = useLocation();
+  if (checking) return <p className="p-4" role="status">Loading Seller Hub…</p>;
   if (!session) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
   return children;
 }
 
-function DemoBanner() {
-  const { resetDemo, storageWarning } = useAdmin();
-  return (
-    <div className="adm-demo-banner" role="note">
-      <span>
-        <i className="bi bi-info-circle me-1" aria-hidden="true" />
-        <strong>Demo preview</strong> with sample data. Changes stay in this browser only.
-      </span>
-      <button
-        type="button"
-        className="adm-linkbtn"
-        onClick={() => window.confirm("Reset all demo products and orders to the sample data?") && resetDemo()}
-      >
-        Reset demo data
-      </button>
-      {storageWarning && <span className="adm-demo-banner__warn">{storageWarning}</span>}
-    </div>
-  );
-}
-
 function Layout() {
-  const { session, logout, orders } = useAdmin();
+  const { session, logout, orders, error, reload } = useAdmin();
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigation = session.role === 'admin' ? [...NAV, { to: '/admin/sellers', label: 'Sellers', icon: 'bi-people' }] : NAV;
   const pendingCount = orders.filter((o) => o.status === "Pending").length;
   const initials = session.name
     .split(" ")
@@ -65,7 +48,7 @@ function Layout() {
           </span>
         </Link>
         <nav className="adm-nav">
-          {NAV.map((item) => (
+          {navigation.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="adm-nav__link">
               <i className={`bi ${item.icon}`} aria-hidden="true" />
               {item.label}
@@ -103,7 +86,7 @@ function Layout() {
               <span className="adm-avatar">{initials}</span>
               <span className="adm-user__text">
                 <strong>{session.name}</strong>
-                <small>{session.group}</small>
+                <small>{session.role === 'admin' ? 'Jeevika administrator' : 'Producer group'}</small>
               </span>
               <i className="bi bi-chevron-down" aria-hidden="true" />
             </button>
@@ -111,8 +94,7 @@ function Layout() {
               <div className="adm-user__menu" role="menu" onMouseLeave={() => setMenuOpen(false)}>
                 <div className="adm-user__menu-head">
                   <strong>{session.name}</strong>
-                  <small>{session.group}</small>
-                  <small>{session.village} · {session.phone}</small>
+                  <small>{session.email}</small>
                 </div>
                 <a href="/" role="menuitem" target="_blank" rel="noreferrer">
                   <i className="bi bi-shop" /> View store
@@ -124,14 +106,15 @@ function Layout() {
             )}
           </div>
         </header>
-        <DemoBanner />
         <main className="adm-content">
+          <div className="d-flex justify-content-end mb-2"><button type="button" className="adm-linkbtn" onClick={() => reload()}><i className="bi bi-arrow-clockwise" /> Refresh data</button></div>
+          {error && <p role="alert" className="adm-error">{error}</p>}
           <Outlet />
         </main>
       </div>
 
-      <nav className="adm-bottomnav" aria-label="Seller Hub navigation">
-        {NAV.map((item) => (
+      <nav className="adm-bottomnav" style={{ '--adm-nav-items': navigation.length }} aria-label="Seller Hub navigation">
+        {navigation.map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="adm-bottomnav__link">
             <i className={`bi ${item.icon}`} aria-hidden="true" />
             <span>{item.label}</span>
@@ -141,6 +124,11 @@ function Layout() {
       </nav>
     </div>
   );
+}
+
+function SellerManagement() {
+  const { session } = useAdmin();
+  return session.role === 'admin' ? <Sellers /> : <Navigate to="/admin" replace />;
 }
 
 export default function AdminApp() {
@@ -159,6 +147,7 @@ export default function AdminApp() {
           <Route path="products" element={<ProductsAdmin />} />
           <Route path="orders" element={<OrdersAdmin />} />
           <Route path="revenue" element={<Revenue />} />
+          <Route path="sellers" element={<SellerManagement />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Routes>

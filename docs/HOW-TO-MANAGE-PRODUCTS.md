@@ -1,63 +1,26 @@
-# How to add, change or remove products on the Jeevika website
+# Managing the Jeevika catalog
 
-All products on the website come from one Google Sheet. Change the sheet and the website updates by itself within about **5 minutes**. You don't need to save, publish or press any button.
+Use **Seller Hub → Products** to set a product’s name, description, photos, visibility, producer group, and pack pricing and stock. Stock refers to the number of packs ready to ship. Each pack size has its own count. Leave stock at zero until its selling price and quantity are approved. On checkout the API reserves stock and calculates the payable total using the database price.
 
-Each **row** is one product.
+## Import the published sheet
 
----
+The app loads `docs/products-sheet.csv` when the database has no existing products. The published Google Sheet can also be checked or imported explicitly using the database connection from `.env` or your service environment.
 
-## Add a product
-1. Go to the first empty row at the bottom.
-2. Fill in the columns (see the table below). **Name** and **Category** are the most important.
-3. In **ID**, type the next number after the last product, for example `11`.
+```bash
+npm run import:catalog -- --sheet --check
+npm run import:catalog -- --sheet
+npm run import:catalog -- --sheet --refresh-content
+```
 
-## Change a product
-Click the cell and type. Spelling, descriptions, photos and stock can all be changed this way.
+Pass a local CSV file path in place of `--sheet` to import an export from Google Sheets. `--check` verifies the sheet and summarizes the rows without touching the database. The default import adds new products. `--refresh-content` also updates existing product descriptions, photos and pack labels. Existing pack prices, counts, visibility and producer-group assignments are preserved. A missing row or pack stays in the database. Hide products or remove retired packs in Seller Hub.
 
-## Remove a product
-- **To hide it for now** (for example, out of season): set **Show** to `No`. Set it back to `Yes` to bring it back.
-- **To remove it for good**: right-click the row number → **Delete row**.
+## Pack sizes and photos
 
-## Mark a product as sold out
-Set **In Stock** to `No`. The product stays on the website, but customers can't add it to their bag.
+Put each pack on a separate line in the **Pack Sizes** cell. Keep the SKU stable between imports. For a new pack, you can supply an approved price, MRP and quantity after the SKU.
 
----
+```text
+500 g Pack | JV-GIN-05 | 140 | 175 | 20
+1 kg Pack | JV-GIN-10 | 260 | 320 | 8
+```
 
-## What goes in each column
-
-| Column | What to write | Example |
-|---|---|---|
-| **ID** | A number. Each product needs its own number. **Don't change it once a product is live**, because the product's web link uses it. | `11` |
-| **Show** | `Yes` to show it on the website, `No` to hide it | `Yes` |
-| **Name** | Product name | `Ginger` |
-| **Scientific Name** | Optional | `Zingiber officinale` |
-| **Category** | Spices, Tea, Citrus, Bamboo & Craft, or Agri-Inputs. A new category name creates a new filter button. | `Spices` |
-| **Origin** | Where it is grown or made | `Tinsukia, Assam` |
-| **Badge** | Short label on the product photo. Optional. | `Best Seller` |
-| **In Stock** | `Yes` or `No` | `Yes` |
-| **Images** | Photos, **one per line**. The first one is the main photo. | see "Adding photos" |
-| **Short Description** | One sentence, shown on the product card | |
-| **Description** | A longer paragraph, shown on the product page | |
-| **Highlights** | Key points, **one per line** | |
-| **Specs** | **One per line**, written as `Name: Value` | `Grade: Export Quality` |
-| **Pack Sizes** | **One per line**. Adding a code after a `\|` is optional. | `500 g Pack \| JV-GIN-05` |
-
-**To put several lines in one cell**, press **Alt + Enter** (on a Mac: **Option + Enter**) between lines.
-
----
-
-## Adding photos
-1. Upload the photo to the **Jeevika Product Photos** folder in Google Drive.
-2. Right-click the photo → **Share** → **Copy link**.
-3. Paste the link into the **Images** cell. For more photos, press Alt + Enter and paste the next link.
-
-The folder must be shared as **"Anyone with the link can view"**, otherwise photos won't show. Photos from the website's existing collection (like `ginger_img.JPG`) can be written by their file name.
-
----
-
-## If something looks wrong
-- **Changes not showing?** Wait 5 minutes, then refresh the website.
-- **A product is missing?** Check that **Name** isn't empty and **Show** isn't `No`.
-- **A photo is missing?** Check the Drive folder's sharing setting (see above).
-- **Do not** rename, reorder or delete the **column titles** in the first row.
-- Made a mistake? Click **File → Version history** to restore an earlier version of the sheet.
+These numbers illustrate the format. Existing sheet entries with `label | SKU` start with zero price and zero stock. Put `No` in **Show** before the first import to start a product hidden. Put `No` in **In Stock** to import that product with zero available packs. For images, use HTTPS URLs, public Google Drive photo links, or filenames of assets already in `public/`. Photos added through Seller Hub are stored in MySQL.

@@ -1,5 +1,5 @@
-﻿"ID","Show","Name","Scientific Name","Category","Origin","Badge","In Stock","Images","Short Description","Description","Highlights","Specs","Pack Sizes"
-"1","Yes","Ginger","Zingiber officinale","Spices","Tinsukia, Assam","Harvest Best Seller","Yes","ginger_img.JPG
+ID,Show,Name,Scientific Name,Category,Origin,Badge,In Stock,Images,Short Description,Description,Highlights,Specs,Pack Sizes
+1,Yes,Gingerrr,Zingiber officinale,Spices,"Tinsukia, Assam",Harvest Best Seller,Yes,"ginger_img.JPG
 ginger-product-img-1.JPG
 ginger-product-img-2.JPG
 ginger-product-img-3.JPG","High-aroma, low-fiber Assam ginger rhizomes rich in natural gingerol, ideal for culinary and herbal infusion use.","Cultivated by small and marginal farmers under the Jeevika Spice Value Chain, our Assam ginger is grown using treated quality rhizomes, scientific spacing, and minimal chemical input. Celebrated for its pungent warmth and digestive benefits.","Supports digestion, metabolism, and natural immunity
@@ -12,10 +12,10 @@ Dispatch Timeline: 3–7 Business Days
 Grade: First Class Export Grade","500 g Pack | JV-GIN-05
 1 kg Pack | JV-GIN-10
 10 kg Wholesale | JV-GIN-100"
-"2","Yes","Turmeric","Curcuma longa","Spices","Tinsukia, Assam","High Curcumin","Yes","turmeric-product-img-1.JPG
+2,Yes,Turmeric,Curcuma longa,Spices,"Tinsukia, Assam",High Curcumin,Yes,"turmeric-product-img-1.JPG
 turmeric-product-img-2.JPG
 turmeric-product-img-3.JPG
-turmeric-product.png","Deep golden rhizomes packed with potent antioxidants and rich curcumin content, grown in fertile Assam soils.","Assam's humid climate and rich soil yield vibrant turmeric prized for its medicinal properties and bold earthy color. Grown using scientific soil-health practices and linked to Jeevika's dedicated Spice Processing Unit.","Rich in natural curcuminoids & antioxidants
+turmeric-product.png","Deep golden rhizomes packed with potent antioxidants and rich curcumin content, grown in fertile Assam soils.",Assam's humid climate and rich soil yield vibrant turmeric prized for its medicinal properties and bold earthy color. Grown using scientific soil-health practices and linked to Jeevika's dedicated Spice Processing Unit.,"Rich in natural curcuminoids & antioxidants
 Zero artificial colors or fillers
 Available as fresh fingers or processed dry rhizomes","Origin: Tinsukia District, Assam
 Product Form: Whole Rhizomes / Dry Fingers
@@ -25,7 +25,7 @@ Dispatch Timeline: 3–7 Business Days
 Grade: First Class Select","250 g Pack | JV-TUR-025
 500 g Pack | JV-TUR-05
 10 kg Wholesale | JV-TUR-100"
-"3","Yes","Black Pepper","Piper nigrum","Spices","Small Tea Holdings, Assam","King of Spices","Yes","black-pepper-product-img-1.JPG
+3,Yes,Black Pepper,Piper nigrum,Spices,"Small Tea Holdings, Assam",King of Spices,Yes,"black-pepper-product-img-1.JPG
 black-pepper-product-img-2.JPG
 black-pepper-product-img-3.JPG
 black-pepper-cluster-2.png","Bold, aromatic peppercorns intercropped on shade trees within small tea gardens across Tinsukia.","Known as 'Black Gold', Jeevika promotes black pepper interplanting inside small tea holdings using shade trees as standards. This diversifies farmer income while producing dense, piperine-rich peppercorns.","Intercropped harmoniously in Assam small tea gardens
@@ -38,7 +38,7 @@ Dispatch Timeline: 4–8 Business Days
 Grade: Bold First Class","200 g Jar | JV-PEP-02
 500 g Pack | JV-PEP-05
 10 kg Wholesale | JV-PEP-100"
-"4","Yes","Khasi Mandarin","Citrus reticulata","Citrus","Puroni Motapung, Assam","+51% Yield Impact","Yes","khasi_mandarine.jpeg
+4,Yes,Khasi Mandarin,Citrus reticulata,Citrus,"Puroni Motapung, Assam",+51% Yield Impact,Yes,"khasi_mandarine.jpeg
 khasi_mandarine_1.jpeg
 khasi_mandarine_3.jpeg
 khasi-mandarin.png","Sweet, juicy, thin-skinned Khasi mandarins revitalized through scientific orchard pruning and nutrition.","Grown in traditional orchards including our Puroni Motapung demonstration hub, Jeevika's interventions boosted Khasi Mandarin average productivity by 51% (up to 11.7 MT/ha) while elevating fruit sweetness and grading quality.","Packed with Vitamin C and natural citrus antioxidants
@@ -51,9 +51,9 @@ Dispatch Timeline: 2–5 Business Days (Seasonal)
 Grade: First Class Orchard Select","2 kg Gift Crate | JV-MAN-02
 5 kg Family Box | JV-MAN-05
 20 kg Crate (Bulk) | JV-MAN-20"
-"5","Yes","Bhoot Jolokia (King Chilli)","Capsicum chinense","Spices","Tinsukia, Assam","GI Heritage Spice","Yes","bhoot-jolokia.jpg
+5,Yes,Bhoot Jolokia (King Chilli),Capsicum chinense,Spices,"Tinsukia, Assam",GI Heritage Spice,Yes,"bhoot-jolokia.jpg
 king-chilli.png
-king-chilli-1.png","Authentic Northeast Indian Bhoot Jolokia prized globally for intense Scoville heat and smoky aroma.","Introduced on a commercial scale in FY 23–24 under Jeevika with active participation from women farmers, our Bhoot Jolokia delivers exceptional potency (4.4 MT/ha demo yield) and commands premium national & export rates.","Among the world's hottest chillies with distinctive fruity-smoky notes
+king-chilli-1.png",Authentic Northeast Indian Bhoot Jolokia prized globally for intense Scoville heat and smoky aroma.,"Introduced on a commercial scale in FY 23–24 under Jeevika with active participation from women farmers, our Bhoot Jolokia delivers exceptional potency (4.4 MT/ha demo yield) and commands premium national & export rates.","Among the world's hottest chillies with distinctive fruity-smoky notes
 Boosts metabolism and rich in capsaicin antioxidants
 Available sun-dried whole pods or seasonal fresh harvest","Origin: Tinsukia Women Farmer Collectives
 Product Form: Whole Sun-Dried / Fresh
@@ -63,7 +63,7 @@ Dispatch Timeline: 3–6 Business Days
 Grade: Premium Export Grade","100 g Dried Pods | JV-KCH-01
 250 g Dried Pods | JV-KCH-025
 5 kg Bulk Pack | JV-KCH-50"
-"6","Yes","Assam Lemon","Citrus limon","Citrus","Borgaon, Tinsukia","State Fruit of Assam","Yes","assam-lemon.png","Seedless, elongated GI-recognized Assam lemon celebrated as the 'Queen of Citrus' for its floral zest.","Cultivated across 10+ hectares including our Borgaon demonstration plot, Kaji Nemu is native to Assam and treasured for its unique fragrance, virtually seedless juice, and year-round culinary versatility.","Distinctive aromatic peel & abundant Vitamin C juice
+6,Yes,Assam Lemon,Citrus limon,Citrus,"Borgaon, Tinsukia",State Fruit of Assam,Yes,assam-lemon.png,"Seedless, elongated GI-recognized Assam lemon celebrated as the 'Queen of Citrus' for its floral zest.","Cultivated across 10+ hectares including our Borgaon demonstration plot, Kaji Nemu is native to Assam and treasured for its unique fragrance, virtually seedless juice, and year-round culinary versatility.","Distinctive aromatic peel & abundant Vitamin C juice
 Grown under Good Agricultural Practices (GAP)
 Ideal for beverages, pickles, and gourmet kitchens","Origin: Borgaon Demo Cluster, Tinsukia
 Product Type: Fresh Elongated Lime
@@ -73,7 +73,7 @@ Dispatch Timeline: 2–5 Business Days
 Grade: First Class Aromatic","1 kg Fresh Pack (8–10 pcs) | JV-LEM-10
 3 kg Kitchen Box | JV-LEM-30
 15 kg Wholesale Crate | JV-LEM-150"
-"7","Yes","Assam Tea","Camellia sinensis","Tea","8 Villages, Tinsukia","250+ Small Growers","Yes","tea_2.jpeg
+7,Yes,Assam Tea,Camellia sinensis,Tea,"8 Villages, Tinsukia",250+ Small Growers,Yes,"tea_2.jpeg
 tea_image.JPG
 tea_1.jpeg
 tea.png","Brisk, malty upper-Assam tea harvested with improved Fine Leaf Count (FLC) by 250+ small tea growers.","Covering 100 hectares across 8 villages, our Tea Cluster transformed leaf quality (FLC raised from 0% to 28%) and connected producer groups directly with Bought Leaf Factories, boosting net farmer income by 52%.","Direct sourcing from 250+ small tea growers in Upper Assam
@@ -86,7 +86,7 @@ Dispatch Timeline: 3–5 Business Days
 Grade: Select First/Second Flush Blend","250 g Tin / Pouch | JV-TEA-025
 500 g Estate Pack | JV-TEA-05
 10 kg Trade Sack | JV-TEA-100"
-"8","Yes","Bamboo Agarbatti","Hand-Rolled Value Addition","Bamboo & Craft","Daisa & Bor Rupai Villages","100% Women SHG","Yes","agarbatti.png","Uniform, unscented raw bamboo incense sticks crafted by a 20-member all-women Self-Help Group.","Produced in our Bamboo Agarbatti Rolling Unit in Daisa and Bor Rupai villages, this non-farm micro-enterprise empowers 20 rural women artisans with steady year-round income and precision-crafted raw sticks ready for perfumery.","100% women-led SHG production unit
+8,Yes,Bamboo Agarbatti,Hand-Rolled Value Addition,Bamboo & Craft,Daisa & Bor Rupai Villages,100% Women SHG,Yes,agarbatti.png,"Uniform, unscented raw bamboo incense sticks crafted by a 20-member all-women Self-Help Group.","Produced in our Bamboo Agarbatti Rolling Unit in Daisa and Bor Rupai villages, this non-farm micro-enterprise empowers 20 rural women artisans with steady year-round income and precision-crafted raw sticks ready for perfumery.","100% women-led SHG production unit
 Smooth finish, consistent thickness & clean burn
 Ideal for incense brands, temples, and craft wholesalers","Origin: Daisa & Bor Rupai SHG Unit, Assam
 Product Type: Raw Unscented Incense Sticks
@@ -96,7 +96,7 @@ Minimum Wholesale MOQ: 25 kg
 Artisan Group: 20-Member Women SHG","1 kg Bundle (~1,200 sticks) | JV-AGA-10
 5 kg Artisan Pack | JV-AGA-50
 25 kg Wholesale Bale | JV-AGA-250"
-"9","Yes","Vermicompost","Organic Soil Conditioner","Agri-Inputs","29 Village Micro-Enterprises","250 MT/Yr Capacity","Yes","vermin-compost.jpeg
+9,Yes,Vermicompost,Organic Soil Conditioner,Agri-Inputs,29 Village Micro-Enterprises,250 MT/Yr Capacity,Yes,"vermin-compost.jpeg
 vermicompost.png","Nutrient-dense, earthworm-processed organic compost restoring soil microbiome and moisture retention.","Produced across 29 rural micro-enterprises with a combined capacity of 250 MT/year, Jeevika Vermicompost recycles agricultural waste into dark, odorless humus rich in beneficial microbes for gardens, nurseries, and tea estates.","Enhances soil aeration, water retention, and root vigor
 100% natural agricultural waste recycled by Eisenia fetida
 Trusted by home gardeners, nurseries, and commercial plantations","Origin: 29 Jeevika Micro-Enterprises, Tinsukia
@@ -107,10 +107,10 @@ Minimum Wholesale MOQ: 500 kg
 Packaging: Moisture-Locked HDPE / Kraft Bags","5 kg Garden Bag | JV-VER-05
 25 kg Farm Sack | JV-VER-25
 500 kg Bulk Lot | JV-VER-500"
-"10","Yes","Bamboo Culms","Bambusa tulda & B. balcooa","Bamboo & Craft","30 Ha Cluster, Tinsukia","Carbon Positive","Yes","bamboo-1.jpeg
+10,Yes,Bamboo Culms,Bambusa tulda & B. balcooa,Bamboo & Craft,"30 Ha Cluster, Tinsukia",Carbon Positive,Yes,"bamboo-1.jpeg
 bamboo-2.jpeg
 bamboo-3.jpeg
-bamboo-product-1.png","High-strength Bambusa tulda and Balcooa culms harvested from 30 hectares of carbon-sequestering plantations.","One hectare of Jeevika bamboo absorbs 17–20 tonnes of CO2 annually while creating durable raw material for construction, handicrafts, furniture, and agarbatti manufacturing.","Absorbs 35% more greenhouse gases than typical timber
+bamboo-product-1.png",High-strength Bambusa tulda and Balcooa culms harvested from 30 hectares of carbon-sequestering plantations.,"One hectare of Jeevika bamboo absorbs 17–20 tonnes of CO2 annually while creating durable raw material for construction, handicrafts, furniture, and agarbatti manufacturing.","Absorbs 35% more greenhouse gases than typical timber
 High tensile strength suitable for structural & artisan craft use
 Supports sustainable non-timber rural livelihoods","Origin: 30 Hectare Bamboo Cluster, Tinsukia
 Species: Bambusa tulda & Bambusa balcooa

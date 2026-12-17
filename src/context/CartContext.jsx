@@ -1,171 +1,92 @@
 /* eslint-disable react/prop-types, react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useProducts } from './ProductsContext';
 
 const CartContext = createContext(null);
+const CART_KEY = 'jeevika_cart_v1';
+const WISHLIST_KEY = 'jeevika_wishlist_v1';
 
-const CART_STORAGE_KEY = "jeevika_cart_v1";
-const WISHLIST_STORAGE_KEY = "jeevika_wishlist_v1";
-const FREE_SHIPPING_THRESHOLD = 999;
+function storedList(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+
+function persist(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage is optional. */ }
+}
+
+const samePack = (item, product, variant) => String(item.productId) === String(product.id) &&
+  (item.variantId === variant.id || (item.sku && item.sku === variant.sku));
 
 export function CartProvider({ children }) {
-  const [cartItems, setCartItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [wishlist, setWishlist] = useState(() => {
-    try {
-      const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
+  const { getProductById } = useProducts();
+  const [savedItems, setItems] = useState(() => storedList(CART_KEY).filter((item) => item?.productId && Number.isInteger(item.quantity) && item.quantity > 0));
+  const [wishlist, setWishlist] = useState(() => storedList(WISHLIST_KEY).map(String));
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [toast, setToast] = useState(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [cartItems]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlist));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [wishlist]);
-
-  const showToast = useCallback((message, subtext = "") => {
-    setToast({ message, subtext, id: Date.now() });
-  }, []);
-
+  useEffect(() => { persist(CART_KEY, savedItems); }, [savedItems]);
+  useEffect(() => { persist(WISHLIST_KEY, wishlist); }, [wishlist]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const addToCart = useCallback(
-    (product, variant = null, quantity = 1) => {
-      const chosenVariant = variant || product.variants[0];
-      setCartItems((prev) => {
-        const existingIndex = prev.findIndex(
-          (item) => item.productId === product.id && item.variantId === chosenVariant.id
-        );
-        if (existingIndex > -1) {
-          const updated = [...prev];
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            quantity: updated[existingIndex].quantity + quantity,
-          };
-          return updated;
-        }
-        return [
-          ...prev,
-          {
-            productId: product.id,
-            name: product.name,
-            scientificName: product.scientificName,
-            origin: product.origin,
-            image: product.img,
-            variantId: chosenVariant.id,
-            variantLabel: chosenVariant.label,
-            sku: chosenVariant.sku,
-            price: chosenVariant.price,
-            quantity,
-          },
-        ];
-      });
-      showToast(
-        `Added ${product.name}`,
-        `${chosenVariant.label} × ${quantity} added to your bag`
-      );
-    },
-    [showToast]
-  );
-
-  const updateQuantity = useCallback((productId, variantId, delta) => {
-    setCartItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.productId === productId && item.variantId === variantId) {
-            const nextQty = item.quantity + delta;
-            return nextQty > 0 ? { ...item, quantity: nextQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean)
-    );
+  const addToCart = useCallback((product, variant = product.variants[0], quantity = 1) => {
+    if (!variant?.price || !variant.stock) return;
+    setItems((items) => {
+      const existing = items.findIndex((item) => samePack(item, product, variant));
+      const count = Math.min((items[existing]?.quantity || 0) + quantity, variant.stock, 1000);
+      const pack = {
+        productId: product.id, name: product.name, image: product.img, variantId: variant.id,
+        variantLabel: variant.label, sku: variant.sku, price: variant.price, quantity: count,
+      };
+      return existing < 0 ? [...items, pack] : items.map((item, index) => index === existing ? pack : item);
+    });
+    setToast({ message: `Added ${product.name}`, subtext: variant.label });
   }, []);
 
   const removeFromCart = useCallback((productId, variantId) => {
-    setCartItems((prev) =>
-      prev.filter((item) => !(item.productId === productId && item.variantId === variantId))
-    );
+    setItems((items) => items.filter((item) => item.productId !== productId || item.variantId !== variantId));
   }, []);
 
-  const clearCart = useCallback(() => {
-    setCartItems([]);
+  const updateQuantity = useCallback((productId, variantId, delta) => {
+    setItems((items) => items.map((item) => item.productId === productId && item.variantId === variantId
+      ? { ...item, quantity: item.quantity + delta } : item).filter((item) => item.quantity > 0));
   }, []);
 
-  const toggleWishlist = useCallback(
-    (product) => {
-      setWishlist((prev) => {
-        const exists = prev.includes(product.id);
-        if (exists) {
-          showToast("Removed from saved items", product.name);
-          return prev.filter((id) => id !== product.id);
-        }
-        showToast("Saved to wishlist", product.name);
-        return [...prev, product.id];
-      });
-    },
-    [showToast]
-  );
+  const removeOrderedItems = useCallback((ordered) => {
+    setItems((items) => items.filter((item) => !ordered.some((pack) => pack.productId === item.productId && pack.variantId === item.variantId)));
+  }, []);
 
+  const toggleWishlist = (product) => {
+    const id = String(product.id);
+    const exists = wishlist.includes(id);
+    setWishlist((items) => exists ? items.filter((item) => item !== id) : [...items, id]);
+    setToast({ message: exists ? 'Removed from saved items' : 'Saved to wishlist', subtext: product.name });
+  };
+
+  const cartItems = savedItems.map((item) => {
+    const product = getProductById(item.productId);
+    const variant = product?.variants.find((pack) => samePack(item, product, pack));
+    if (!variant?.price || !variant.stock) return { ...item, available: false };
+    return {
+      ...item, available: item.quantity <= Math.min(variant.stock, 1000), stock: variant.stock,
+      liveProductId: product.id, liveVariantId: variant.id, ownerId: product.ownerId, sellerName: product.sellerName,
+      name: product.name, image: product.img, price: variant.price, variantLabel: variant.label,
+    };
+  });
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const cartSubtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
-    <CartContext.Provider
-      value={{
-        cartItems,
-        wishlist,
-        isCartOpen,
-        openCart: () => setIsCartOpen(true),
-        closeCart: () => setIsCartOpen(false),
-        addToCart,
-        updateQuantity,
-        removeFromCart,
-        clearCart,
-        toggleWishlist,
-        cartCount,
-        cartSubtotal,
-        freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-        toast,
-        dismissToast: () => setToast(null),
-      }}
-    >
+    <CartContext.Provider value={{ cartItems, wishlist, isCartOpen, cartCount, toast, addToCart, updateQuantity,
+      removeFromCart, removeOrderedItems, toggleWishlist, openCart: () => setIsCartOpen(true),
+      closeCart: () => setIsCartOpen(false), dismissToast: () => setToast(null) }}>
       {children}
     </CartContext.Provider>
   );
 }
 
-export function useCart() {
-  const ctx = useContext(CartContext);
-  if (!ctx) {
-    throw new Error("useCart must be used within a CartProvider");
-  }
-  return ctx;
-}
-
+export function useCart() { return useContext(CartContext); }

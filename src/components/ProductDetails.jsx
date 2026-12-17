@@ -1,18 +1,18 @@
 import { useState, useEffect } from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useProducts } from "../context/ProductsContext";
 import { useCart } from "../context/CartContext";
 import SmartImage from "./SmartImage";
 import ProductCard from "./ProductCard";
+import { currency } from "../data/api";
 import "../styles/productDetails.css";
 
 const ProductDetails = () => {
   const { productId } = useParams();
-  const location = useLocation();
   const { addToCart, openCart, wishlist, toggleWishlist } = useCart();
-  const { products: PRODUCTS, getProductById, loading } = useProducts();
+  const { products: PRODUCTS, getProductById, loading, error, refresh } = useProducts();
 
-  const product = getProductById(productId) || location.state?.product;
+  const product = getProductById(productId);
 
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariantIdx, setSelectedVariantIdx] = useState(0);
@@ -36,11 +36,12 @@ const ProductDetails = () => {
   if (!product) {
     return (
       <div className="jv-container py-5 text-center" style={{ minHeight: "60vh" }}>
-        <h1 className="font-display mb-3">Product Not Found</h1>
+        <h1 className="font-display mb-3">{error ? 'Catalog unavailable' : 'Product Not Found'}</h1>
         <p className="text-muted mb-4">
-          The requested item could not be found in our current harvest catalog.
+          {error || 'The requested item could not be found in our current harvest catalog.'}
         </p>
-        <Link to="/product" className="jv-btn jv-btn-primary">
+        {error && <button type="button" className="jv-btn jv-btn-primary me-2" onClick={refresh}>Retry</button>}
+        <Link to="/product" className="jv-btn jv-btn-outline">
           Return to Marketplace
         </Link>
       </div>
@@ -53,14 +54,17 @@ const ProductDetails = () => {
       : [product.img];
   const activeImg = gallery[selectedImage] || gallery[0];
   const activeVariant = product.variants[selectedVariantIdx] || product.variants[0];
-  const isWishlisted = wishlist.includes(product.id);
+  const isWishlisted = wishlist.includes(String(product.id));
+  const canBuy = activeVariant.price > 0 && activeVariant.stock > 0;
+  const maxQuantity = Math.min(activeVariant.stock, 1000);
+  const selectedQuantity = Math.max(1, Math.min(quantity, maxQuantity));
 
   const relatedProducts = PRODUCTS.filter(
     (p) => p.id !== product.id && (p.category === product.category || p.clusterId === product.clusterId)
   ).slice(0, 3);
 
   const handleBuyNow = () => {
-    addToCart(product, activeVariant, quantity);
+    addToCart(product, activeVariant, selectedQuantity);
     openCart();
   };
 
@@ -159,7 +163,7 @@ const ProductDetails = () => {
             </p>
 
             <div className="d-flex align-items-center gap-3 mb-3">
-              {product.inStock !== false ? (
+              {canBuy ? (
                 <span className="small fw-semibold text-success">
                   <i className="bi bi-check-circle-fill me-1" />
                   In Stock
@@ -167,10 +171,10 @@ const ProductDetails = () => {
               ) : (
                 <span className="small fw-semibold text-danger">
                   <i className="bi bi-x-circle-fill me-1" />
-                  Out of Stock
+                  {activeVariant.price ? 'Out of Stock' : 'Price on request'}
                 </span>
               )}
-              <span className="text-muted small">• Single-Origin Harvest</span>
+              <span className="text-muted small">{product.sellerName}</span>
             </div>
 
             {/* Product Meta */}
@@ -203,9 +207,9 @@ const ProductDetails = () => {
                     key={variant.id}
                     type="button"
                     className={`jv-pdp-variant-btn ${idx === selectedVariantIdx ? "is-active" : ""}`}
-                    onClick={() => setSelectedVariantIdx(idx)}
+                    onClick={() => { setSelectedVariantIdx(idx); setQuantity(1); }}
                   >
-                    {variant.label}
+                    {variant.label}{variant.price > 0 && ` · ${currency.format(variant.price)}`}
                   </button>
                 ))}
               </div>
@@ -217,16 +221,18 @@ const ProductDetails = () => {
                 <button
                   type="button"
                   style={{ width: 40, height: 44 }}
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  onClick={() => setQuantity(selectedQuantity - 1)}
+                  disabled={selectedQuantity <= 1}
                   aria-label="Decrease quantity"
                 >
                   −
                 </button>
-                <span style={{ minWidth: 34 }}>{quantity}</span>
+                <span style={{ minWidth: 34 }}>{selectedQuantity}</span>
                 <button
                   type="button"
                   style={{ width: 40, height: 44 }}
-                  onClick={() => setQuantity((q) => q + 1)}
+                  onClick={() => setQuantity(selectedQuantity + 1)}
+                  disabled={!canBuy || selectedQuantity >= maxQuantity}
                   aria-label="Increase quantity"
                 >
                   +
@@ -236,8 +242,8 @@ const ProductDetails = () => {
               <button
                 type="button"
                 className="jv-btn jv-btn-primary flex-grow-1"
-                disabled={product.inStock === false}
-                onClick={() => addToCart(product, activeVariant, quantity)}
+                disabled={!canBuy}
+                onClick={() => addToCart(product, activeVariant, selectedQuantity)}
               >
                 <i className="bi bi-bag-plus" />
                 Add to Bag
@@ -246,7 +252,7 @@ const ProductDetails = () => {
               <button
                 type="button"
                 className="jv-btn jv-btn-gold"
-                disabled={product.inStock === false}
+                disabled={!canBuy}
                 onClick={handleBuyNow}
               >
                 Order Now

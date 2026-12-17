@@ -3,11 +3,12 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAdmin } from "../AdminStore";
 import { EmptyState, Modal, PageHeader, StatusPill } from "../ui";
-import { LOW_STOCK_LIMIT, PRODUCT_CATEGORIES, countsAsSale, inr } from "../demoData";
+import { LOW_STOCK_LIMIT, PRODUCT_CATEGORIES, countsAsSale, inr } from "../storeData";
 
-const MAX_PHOTOS = 4;
+const MAX_PHOTOS = 12;
+const EMPTY_VARIANT = { label: '', sku: '', price: '', mrp: '', stock: '0' };
 
-/** Shrinks a photo to at most 900px wide (JPEG) so it fits in browser storage. */
+/** Makes a JPEG preview suitable for the product catalogue. */
 function compressImage(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -32,24 +33,26 @@ function compressImage(file) {
 const EMPTY_FORM = {
   name: "",
   category: "Spices",
-  unit: "",
-  price: "",
-  mrp: "",
-  stock: "",
+  origin: "",
+  scientificName: "",
+  shortDescription: "",
+  variants: [EMPTY_VARIANT],
   description: "",
   images: [],
-  status: "active",
+  status: "hidden",
 };
 
 function ProductForm({ initial, onSave, onClose }) {
-  const [form, setForm] = useState(() =>
-    initial
-      ? { ...initial, price: String(initial.price), mrp: initial.mrp ? String(initial.mrp) : "", stock: String(initial.stock) }
-      : EMPTY_FORM
-  );
+  const { uploadImage, session, sellers } = useAdmin();
+  const [form, setForm] = useState(initial || EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const setPack = (index, key) => (event) => {
+    const value = event.target.value;
+    setForm((current) => ({ ...current, variants: current.variants.map((pack, i) => i === index ? { ...pack, [key]: value } : pack) }));
+  };
 
   const addPhotos = async (e) => {
     const files = [...e.target.files].slice(0, MAX_PHOTOS - form.images.length);
@@ -57,35 +60,28 @@ function ProductForm({ initial, onSave, onClose }) {
     if (!files.length) return;
     setUploading(true);
     try {
-      const urls = await Promise.all(files.map(compressImage));
+      const urls = await Promise.all(files.map(async (file) => (await uploadImage(await compressImage(file))).url));
       setForm((f) => ({ ...f, images: [...f.images, ...urls].slice(0, MAX_PHOTOS) }));
-    } catch {
-      setErrors((er) => ({ ...er, images: "One of the photos could not be read. Try a JPG or PNG." }));
+      setErrors((er) => ({ ...er, images: '' }));
+    } catch (error) {
+      setErrors((er) => ({ ...er, images: error?.message || "One of the photos could not be read. Try a JPG or PNG." }));
     } finally {
       setUploading(false);
     }
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const er = {};
     if (!form.name.trim()) er.name = "Give the product a name.";
-    if (!form.unit.trim()) er.unit = "Say what one unit is, for example 500 g pack.";
-    if (!(Number(form.price) > 0)) er.price = "Enter a price above ₹0.";
-    if (form.mrp && Number(form.mrp) < Number(form.price)) er.mrp = "MRP can't be lower than the selling price.";
-    if (form.stock === "" || !(Number(form.stock) >= 0)) er.stock = "Enter how many you have (0 or more).";
-    if (!form.images.length) er.images = "Add at least one photo.";
     setErrors(er);
     if (Object.keys(er).length) return;
-    onSave({
-      ...form,
-      name: form.name.trim(),
-      unit: form.unit.trim(),
-      description: form.description.trim(),
-      price: Number(form.price),
-      mrp: form.mrp ? Number(form.mrp) : null,
-      stock: Math.floor(Number(form.stock)),
-    });
+    setSaving(true);
+    try {
+      await onSave({ ...form, variants: form.variants.map((pack) => ({ ...pack, price: Number(pack.price), mrp: Number(pack.mrp), stock: Number(pack.stock) })) });
+    } catch (error) {
+      setErrors({ submit: error.message });
+    } finally { setSaving(false); }
   };
 
   const field = (key, label, input, hint) => (
@@ -104,13 +100,13 @@ function ProductForm({ initial, onSave, onClose }) {
       footer={
         <>
           <button type="button" className="adm-btn adm-btn--ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" form="product-form" className="adm-btn adm-btn--primary" disabled={uploading}>
-            {initial ? "Save changes" : "Add product"}
+          <button type="submit" form="product-form" className="adm-btn adm-btn--primary" disabled={uploading || saving}>
+            {saving ? 'Saving…' : initial ? "Save changes" : "Add product"}
           </button>
         </>
       }
     >
-      <form id="product-form" onSubmit={submit} noValidate className="adm-form">
+      <form id="product-form" onSubmit={submit} className="adm-form">
         <div className="adm-field">
           <span className="adm-label">Photos</span>
           <div className="adm-photos">
@@ -150,30 +146,35 @@ function ProductForm({ initial, onSave, onClose }) {
             "category",
             "Category",
             <select id="pf-category" className="adm-input" value={form.category} onChange={set("category")}>
-              {PRODUCT_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              {[...new Set([...PRODUCT_CATEGORIES, form.category])].map((c) => <option key={c}>{c}</option>)}
             </select>
           )}
-          {field("unit", "Pack size / unit", <input id="pf-unit" className="adm-input" value={form.unit} onChange={set("unit")} placeholder="e.g. 500 g pack" />)}
+          {field("origin", "Origin", <input id="pf-origin" className="adm-input" value={form.origin} onChange={set("origin")} />)}
         </div>
-
-        <div className="adm-form__row adm-form__row--3">
-          {field(
-            "price",
-            "Selling price (₹)",
-            <input id="pf-price" className="adm-input" type="number" inputMode="numeric" min="0" value={form.price} onChange={set("price")} placeholder="0" />
-          )}
-          {field(
-            "mrp",
-            "MRP (₹)",
-            <input id="pf-mrp" className="adm-input" type="number" inputMode="numeric" min="0" value={form.mrp} onChange={set("mrp")} placeholder="Optional" />
-          )}
-          {field(
-            "stock",
-            "In stock",
-            <input id="pf-stock" className="adm-input" type="number" inputMode="numeric" min="0" value={form.stock} onChange={set("stock")} placeholder="0" />,
-            "Packs ready to sell"
-          )}
-        </div>
+        {field("scientific", "Scientific name", <input id="pf-scientific" className="adm-input" value={form.scientificName} onChange={set("scientificName")} />)}
+        {session.role === 'admin' && field('seller', 'Managed by', (
+          <select id="pf-seller" className="adm-input" value={form.ownerId || ''} onChange={set('ownerId')}>
+            <option value="">Jeevika team</option>
+            {sellers.map((seller) => <option key={seller.id} value={seller.id}>{seller.name}{seller.active ? '' : ' (disabled)'}</option>)}
+          </select>
+        ))}
+        {form.variants.map((pack, index) => (
+          <fieldset key={pack.id || index} className="border rounded p-3">
+            <legend className="adm-label w-auto px-1">Pack {index + 1}</legend>
+            <div className="adm-form__row">
+              {field(`label-${index}`, 'Pack size', <input id={`pf-label-${index}`} className="adm-input" required value={pack.label} onChange={setPack(index, 'label')} />)}
+              {field(`sku-${index}`, 'SKU', <input id={`pf-sku-${index}`} className="adm-input" value={pack.sku} onChange={setPack(index, 'sku')} />)}
+            </div>
+            <div className="adm-form__row adm-form__row--3">
+              {field(`price-${index}`, 'Selling price (₹)', <input id={`pf-price-${index}`} className="adm-input" type="number" min="0" step="0.01" value={pack.price} onChange={setPack(index, 'price')} />)}
+              {field(`mrp-${index}`, 'MRP (₹)', <input id={`pf-mrp-${index}`} className="adm-input" type="number" min="0" step="0.01" value={pack.mrp} onChange={setPack(index, 'mrp')} />)}
+              {field(`stock-${index}`, 'Packs in stock', <input id={`pf-stock-${index}`} className="adm-input" type="number" required min="0" max="100000" value={pack.stock} onChange={setPack(index, 'stock')} />)}
+            </div>
+            {form.variants.length > 1 && <button type="button" className="adm-linkbtn mt-2" onClick={() => setForm((current) => ({ ...current, variants: current.variants.filter((_, i) => index !== i) }))}>Remove pack</button>}
+          </fieldset>
+        ))}
+        <div><button type="button" className="adm-btn adm-btn--ghost" disabled={form.variants.length >= 30} onClick={() => setForm((current) => ({ ...current, variants: [...current.variants, EMPTY_VARIANT] }))}>Add pack size</button></div>
+        {field('short', 'Short description', <input id="pf-short" className="adm-input" value={form.shortDescription} onChange={set('shortDescription')} />)}
 
         {field(
           "description",
@@ -193,6 +194,7 @@ function ProductForm({ initial, onSave, onClose }) {
             <small className="d-block adm-muted">Turn off to hide it from buyers without deleting it.</small>
           </span>
         </label>
+        {errors.submit && <p className="adm-error" role="alert">{errors.submit}</p>}
       </form>
     </Modal>
   );
@@ -205,13 +207,14 @@ function StockPill({ stock }) {
 }
 
 export default function ProductsAdmin() {
-  const { products, orders, addProduct, updateProduct, deleteProduct } = useAdmin();
+  const { products, orders, addProduct, updateProduct, deleteProduct, reload } = useAdmin();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [editing, setEditing] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState('');
   const showForm = params.get("new") === "1" || editing;
 
   const soldLast30 = useMemo(() => {
@@ -244,21 +247,28 @@ export default function ProductsAdmin() {
     }
   };
 
-  const save = (data) => {
+  const save = async (data) => {
+    setError('');
     if (editing) {
-      updateProduct(editing.id, data);
+      await updateProduct(editing.id, data).catch(async (error) => {
+        if (error.status === 409) await reload();
+        throw error;
+      });
       flash(`Saved changes to ${data.name}.`);
     } else {
-      addProduct(data);
+      await addProduct(data);
       flash(`${data.name} is added${data.status === "active" ? " and visible in the store" : ""}.`);
     }
     closeForm();
   };
 
-  const toggleStatus = (p) => {
+  const toggleStatus = async (p) => {
     const next = p.status === "active" ? "hidden" : "active";
-    updateProduct(p.id, { status: next });
-    flash(next === "active" ? `${p.name} is now visible in the store.` : `${p.name} is hidden from the store.`);
+    setError('');
+    try {
+      await updateProduct(p.id, { status: next, version: p.version });
+      flash(next === "active" ? `${p.name} is now visible in the store.` : `${p.name} is hidden from the store.`);
+    } catch (error) { setError(error.message); if (error.status === 409) await reload(); }
   };
 
   const actions = (p) => (
@@ -297,6 +307,7 @@ export default function ProductsAdmin() {
           <i className="bi bi-check-circle-fill" /> {notice}
         </div>
       )}
+      {error && <p className="adm-error" role="alert">{error}</p>}
 
       <section className="adm-card adm-card--flush">
         <div className="adm-toolbar">
@@ -391,10 +402,13 @@ export default function ProductsAdmin() {
               <button
                 type="button"
                 className="adm-btn adm-btn--danger"
-                onClick={() => {
-                  deleteProduct(confirmDelete.id);
-                  flash(`${confirmDelete.name} was deleted.`);
-                  setConfirmDelete(null);
+                onClick={async () => {
+                  setError('');
+                  try {
+                    await deleteProduct(confirmDelete.id);
+                    flash(`${confirmDelete.name} was removed from the catalog.`);
+                  } catch (error) { setError(error.message); }
+                  finally { setConfirmDelete(null); }
                 }}
               >
                 Delete

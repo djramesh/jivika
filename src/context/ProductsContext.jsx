@@ -1,79 +1,50 @@
 /* eslint-disable react/prop-types, react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { PRODUCTS as BUILT_IN_PRODUCTS, CATEGORIES as BASE_CATEGORIES } from "../data/catalog";
-import { PRODUCTS_SHEET_CSV_URL, fetchSheetProducts } from "../data/productSheet";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../data/api';
+import { CATEGORIES } from '../data/catalog';
 
-const CACHE_KEY = "jeevika_products_cache_v1";
 const ProductsContext = createContext(null);
 
-function readCache() {
-  try {
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY));
-    return Array.isArray(cached) && cached.length > 0 ? cached : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Supplies the product list to every page.
- * Shows the last loaded sheet data (or the built-in catalog) right away, then
- * refreshes from the Google Sheet. If the sheet can't be loaded, the site keeps
- * working with what it already has.
- */
 export function ProductsProvider({ children }) {
-  const sheetEnabled = Boolean(PRODUCTS_SHEET_CSV_URL);
-  const [products, setProducts] = useState(
-    () => (sheetEnabled && readCache()) || BUILT_IN_PRODUCTS
-  );
-  const [loading, setLoading] = useState(sheetEnabled);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const request = useRef();
+
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      setProducts(await api('/products', { signal: controller.signal }));
+      setError('');
+    } catch {
+      if (!controller.signal.aborted) setError('The catalog could not be refreshed. Please try again.');
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!sheetEnabled) return;
-    let cancelled = false;
-
-    fetchSheetProducts()
-      .then((sheetProducts) => {
-        if (cancelled) return;
-        setProducts(sheetProducts);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(sheetProducts));
-        } catch {
-          // ignore storage quota errors
-        }
-      })
-      .catch((err) => {
-        console.warn("Could not load products from Google Sheet; using saved list.", err);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
+    void refresh();
+    window.addEventListener('focus', refresh);
     return () => {
-      cancelled = true;
+      request.current?.abort();
+      window.removeEventListener('focus', refresh);
     };
-  }, [sheetEnabled]);
+  }, [refresh]);
 
   const value = useMemo(() => {
-    // Known categories keep their usual order; new ones from the sheet are appended.
-    const present = new Set(products.map((p) => p.category));
-    const known = BASE_CATEGORIES.filter((c) => c !== "All" && present.has(c));
-    const extra = [...present].filter((c) => !BASE_CATEGORIES.includes(c));
-
+    const present = new Set(products.map((product) => product.category));
+    const categories = CATEGORIES.filter((category) => present.has(category));
     return {
-      products,
-      categories: ["All", ...known, ...extra],
-      loading,
-      getProductById: (id) =>
-        products.find((p) => String(p.id) === String(id) || p.slug === String(id)),
+      products, categories: ['All', ...categories, ...[...present].filter((category) => !CATEGORIES.includes(category))],
+      loading, error, refresh,
+      getProductById: (id) => products.find((product) => String(product.id) === String(id) || product.slug === String(id)),
     };
-  }, [products, loading]);
+  }, [products, loading, error, refresh]);
 
   return <ProductsContext.Provider value={value}>{children}</ProductsContext.Provider>;
 }
 
-export function useProducts() {
-  const ctx = useContext(ProductsContext);
-  if (!ctx) throw new Error("useProducts must be used within a ProductsProvider");
-  return ctx;
-}
+export function useProducts() { return useContext(ProductsContext); }

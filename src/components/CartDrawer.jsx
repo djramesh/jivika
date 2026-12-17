@@ -1,357 +1,182 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { useCart } from "../context/CartContext";
-import SmartImage from "./SmartImage";
-import "../styles/cartDrawer.css";
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useCart } from '../context/CartContext';
+import { useProducts } from '../context/ProductsContext';
+import { api, currency } from '../data/api';
+import SmartImage from './SmartImage';
+import '../styles/cartDrawer.css';
 
-const CartDrawer = () => {
-  const {
-    cartItems,
-    isCartOpen,
-    closeCart,
-    updateQuantity,
-    removeFromCart,
-    clearCart,
-    cartCount,
-  } = useCart();
+const CHECKOUT_KEY = 'jeevika_checkout_attempt';
+const FIELDS = [
+  ['name', 'Recipient name', 'text', 'name', 120],
+  ['phone', 'Mobile number', 'tel', 'tel', 25],
+  ['email', 'Email', 'email', 'email', 254],
+  ['address', 'Delivery address', 'text', 'street-address', 500],
+  ['city', 'City', 'text', 'address-level2', 100],
+  ['state', 'State', 'text', 'address-level1', 100],
+  ['pin', 'PIN code', 'text', 'postal-code', 6],
+  ['notes', 'Delivery notes (optional)', 'text', 'off', 500],
+];
 
-  const [step, setStep] = useState("bag"); // "bag" | "checkout" | "confirmed"
-  const [orderRef, setOrderRef] = useState("");
-  const [submittedOrder, setSubmittedOrder] = useState(null);
-  const [formData, setFormData] = useState({
-    fullName: "",
-    phone: "",
-    email: "",
-    orderType: "Retail Order",
-    cityState: "",
-    address: "",
-    notes: "",
-  });
+const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+async function checkoutToken(payload) {
+  const fingerprint = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(payload)))));
+  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
+  try {
+    const previous = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY));
+    if (previous?.fingerprint === fingerprint) return previous.token;
+    sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify({ fingerprint, token }));
+  } catch {
+    // Checkout still works in browsers that block session storage.
+  }
+  return token;
+}
+
+export default function CartDrawer() {
+  const { cartItems, isCartOpen, closeCart, updateQuantity, removeFromCart, removeOrderedItems, cartCount } = useCart();
+  const { refresh, loading } = useProducts();
+  const navigate = useNavigate();
+  const [checkout, setCheckout] = useState(false);
+  const [settings, setSettings] = useState(null);
+  const [configError, setConfigError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [seller, setSeller] = useState('');
+
+  useEffect(() => {
+    if (!isCartOpen) return;
+    const controller = new AbortController();
+    setConfigError('');
+    api('/checkout', { signal: controller.signal }).then(setSettings).catch((error) => {
+      if (!controller.signal.aborted) setConfigError(error.message);
+    });
+    void refresh();
+    return () => controller.abort();
+  }, [isCartOpen, refresh]);
 
   if (!isCartOpen) return null;
 
-  const handleClose = () => {
-    setStep("bag");
+  const sellers = new Map(cartItems.filter((item) => item.available).map((item) => [item.ownerId || 'central', item.sellerName]));
+  const selectedSeller = sellers.has(seller) ? seller : sellers.keys().next().value;
+  const items = cartItems.filter((item) => item.available && (item.ownerId || 'central') === selectedSeller);
+  const subtotal = items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
+  const shipping = !items.length || !settings || subtotal >= settings.freeShippingAt ? 0 : settings.shipping;
+  const total = Math.round((subtotal + shipping) * 100) / 100;
+  const canPay = Boolean(settings?.cod || settings?.online);
+
+  function handleClose() {
+    if (busy) return;
+    setCheckout(false);
+    setError('');
     closeCart();
-  };
+  }
 
-  const handleSubmitOrder = (e) => {
-    e.preventDefault();
-    const generatedId = `JV-${Date.now().toString().slice(-6)}`;
-    setOrderRef(generatedId);
-    setSubmittedOrder({
-      ...formData,
-      items: [...cartItems],
-      orderId: generatedId,
-    });
-    clearCart();
-    setStep("confirmed");
-  };
-
-  const buildOrderSummaryText = (order) => {
-    if (!order) return "";
-    const lines = order.items
-      .map((it) => `• ${it.name} (${it.variantLabel}) × ${it.quantity}`)
-      .join("\n");
-    return `Hello Jeevika Team,\nOrder Ref: ${order.orderId}\nType: ${order.orderType}\nName: ${order.fullName}\nPhone: ${order.phone}\nAddress: ${order.address}, ${order.cityState}\n\nRequested Items:\n${lines}`;
-  };
+  async function submit(event) {
+    event.preventDefault();
+    if (!items.length || busy) return;
+    const form = new FormData(event.currentTarget);
+    const body = {
+      customer: Object.fromEntries(FIELDS.map(([key]) => [key, form.get(key)])),
+      payment: form.get('payment'), expectedTotal: total,
+      items: items.map(({ liveProductId, liveVariantId, quantity }) => ({ productId: liveProductId, variantId: liveVariantId, quantity })),
+    };
+    setBusy(true);
+    setError('');
+    try {
+      const token = await checkoutToken(body);
+      const { order } = await api('/orders', { method: 'POST', body, token });
+      removeOrderedItems(items);
+      setCheckout(false);
+      closeCart();
+      navigate(`/order/${order.id}#${token}`);
+    } catch (error) {
+      setError(error.message);
+      if (error.status === 409) void refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div
-      className="jv-drawer-backdrop"
-      onClick={handleClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Shopping Bag"
-    >
-      <aside className="jv-drawer" onClick={(e) => e.stopPropagation()}>
+    <div className="jv-drawer-backdrop" onClick={handleClose} role="dialog" aria-modal="true" aria-label="Shopping bag">
+      <aside className="jv-drawer" onClick={(event) => event.stopPropagation()}>
         <div className="jv-drawer__header">
-          <h2 className="jv-drawer__title">
-            {step === "bag" && `Your Harvest Bag (${cartCount})`}
-            {step === "checkout" && "Order & Dispatch Details"}
-            {step === "confirmed" && "Order Request Received"}
-          </h2>
-          <button
-            type="button"
-            className="jv-drawer__close"
-            onClick={handleClose}
-            aria-label="Close shopping bag"
-          >
-            <i className="bi bi-x-lg" />
-          </button>
+          <h2 className="jv-drawer__title">{checkout ? 'Delivery and payment' : `Your harvest bag (${cartCount})`}</h2>
+          <button type="button" className="jv-drawer__close" onClick={handleClose} disabled={busy} aria-label="Close shopping bag"><i className="bi bi-x-lg" /></button>
         </div>
-
-        {step === "bag" && cartItems.length > 0 && (
-          <div className="jv-drawer__shipping">
-            <span>
-              <i className="bi bi-box-seam me-1" />
-              Direct dispatch from <strong>14 Villages in Tinsukia, Assam</strong>
-            </span>
-          </div>
-        )}
-
         <div className="jv-drawer__body">
-          {step === "bag" && cartItems.length === 0 && (
+          {!checkout && !cartItems.length && (
             <div className="text-center py-5">
-              <div
-                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
-                style={{
-                  width: 68,
-                  height: 68,
-                  background: "var(--bg-cream-alt)",
-                  color: "var(--bg-forest)",
-                }}
-              >
-                <i className="bi bi-bag fs-3" />
-              </div>
-              <h3 className="h5 mb-2">Your bag is empty</h3>
-              <p className="text-muted small mb-4">
-                Explore authentic Assam spices, small-grower tea, citrus, and women SHG crafts.
-              </p>
-              <Link to="/product" className="jv-btn jv-btn-primary" onClick={handleClose}>
-                Browse Marketplace
-              </Link>
+              <h3 className="h5">Your bag is empty</h3>
+              <Link to="/product" className="jv-btn jv-btn-primary mt-3" onClick={handleClose}>Browse Marketplace</Link>
             </div>
           )}
-
-          {step === "bag" &&
-            cartItems.map((item) => (
-              <div key={`${item.productId}-${item.variantId}`} className="jv-cart-item">
-                <SmartImage
-                  src={item.image}
-                  alt={item.name}
-                  className="jv-cart-item__img"
-                />
-                <div className="jv-cart-item__info">
-                  <div className="d-flex justify-content-between align-items-start gap-2">
-                    <div className="jv-cart-item__name">{item.name}</div>
-                    <button
-                      type="button"
-                      className="btn btn-link p-0 text-muted"
-                      onClick={() => removeFromCart(item.productId, item.variantId)}
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      <i className="bi bi-trash3 small" />
-                    </button>
+          {!checkout && cartItems.map((item) => (
+            <div key={`${item.productId}-${item.variantId}`} className="jv-cart-item">
+              <SmartImage src={item.image} alt={item.name} className="jv-cart-item__img" />
+              <div className="jv-cart-item__info">
+                <div className="d-flex justify-content-between gap-2">
+                  <strong>{item.name}</strong>
+                  <button type="button" className="btn btn-link p-0 text-muted" aria-label={`Remove ${item.name}`} onClick={() => removeFromCart(item.productId, item.variantId)}><i className="bi bi-trash3" /></button>
+                </div>
+                <div className="jv-cart-item__variant">{item.variantLabel}{item.sellerName && ` · ${item.sellerName}`}</div>
+                {!item.available && !loading && <p className="small text-danger mb-1">{item.stock ? `Only ${item.stock} available` : 'Currently unavailable'}</p>}
+                <div className="d-flex justify-content-between align-items-center">
+                  <div className="jv-qty-stepper">
+                    <button type="button" onClick={() => updateQuantity(item.productId, item.variantId, -1)} aria-label={`Decrease ${item.name} quantity`}>−</button>
+                    <span>{item.quantity}</span>
+                    <button type="button" disabled={item.quantity >= (item.stock || 0) || item.quantity >= 1000} onClick={() => updateQuantity(item.productId, item.variantId, 1)} aria-label={`Increase ${item.name} quantity`}>+</button>
                   </div>
-                  <div className="jv-cart-item__variant">
-                    {item.variantLabel} • {item.origin}
-                  </div>
-                  <div className="d-flex justify-content-between align-items-center">
-                    <div className="jv-qty-stepper">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.productId, item.variantId, -1)}
-                        aria-label="Decrease quantity"
-                      >
-                        −
-                      </button>
-                      <span>{item.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item.productId, item.variantId, 1)}
-                        aria-label="Increase quantity"
-                      >
-                        +
-                      </button>
-                    </div>
-                    <span className="small text-muted fw-semibold">
-                      Qty: {item.quantity}
-                    </span>
-                  </div>
+                  {item.available && <strong>{currency.format(item.price * item.quantity)}</strong>}
                 </div>
               </div>
-            ))}
-
-          {step === "checkout" && (
-            <form id="jv-checkout-form" onSubmit={handleSubmitOrder}>
+            </div>
+          ))}
+          {!checkout && sellers.size > 1 && (
+            <div className="jv-checkout-field mt-3">
+              <label htmlFor="checkout-seller">Producer group for this order</label>
+              <select id="checkout-seller" value={selectedSeller} onChange={(event) => setSeller(event.target.value)}>
+                {[...sellers].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+              <p className="small text-muted mt-2">Each producer group ships separately. Items from other groups stay in your bag.</p>
+            </div>
+          )}
+          {checkout && (
+            <form id="jv-checkout-form" onSubmit={submit}>
+              {FIELDS.map(([key, label, type, autoComplete, maxLength]) => (
+                <div key={key} className="jv-checkout-field">
+                  <label htmlFor={`checkout-${key}`}>{label}</label>
+                  <input id={`checkout-${key}`} name={key} type={type} autoComplete={autoComplete} maxLength={maxLength} required={key !== 'notes'} inputMode={key === 'pin' ? 'numeric' : undefined} />
+                </div>
+              ))}
               <div className="jv-checkout-field">
-                <label htmlFor="jv-order-type">Order Category</label>
-                <select
-                  id="jv-order-type"
-                  value={formData.orderType}
-                  onChange={(e) => setFormData({ ...formData, orderType: e.target.value })}
-                >
-                  <option value="Retail Order">Retail / Household Order</option>
-                  <option value="Wholesale / B2B Inquiry">Wholesale / B2B Trade Inquiry</option>
-                  <option value="Corporate Gifting">Corporate &amp; CSR Gifting</option>
+                <label htmlFor="checkout-payment">Payment method</label>
+                <select id="checkout-payment" name="payment" required>
+                  {settings?.online && <option value="online">Online via Razorpay</option>}
+                  {settings?.cod && <option value="cod">Cash on delivery</option>}
                 </select>
               </div>
-              <div className="jv-checkout-field">
-                <label htmlFor="jv-name">Full Name / Organization *</label>
-                <input
-                  id="jv-name"
-                  type="text"
-                  required
-                  placeholder="e.g., Ananya Sharma"
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                />
-              </div>
-              <div className="row g-2">
-                <div className="col-6 jv-checkout-field">
-                  <label htmlFor="jv-phone">Phone / WhatsApp *</label>
-                  <input
-                    id="jv-phone"
-                    type="tel"
-                    required
-                    placeholder="+91 98XXXXXXXX"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  />
-                </div>
-                <div className="col-6 jv-checkout-field">
-                  <label htmlFor="jv-email">Email *</label>
-                  <input
-                    id="jv-email"
-                    type="email"
-                    required
-                    placeholder="you@example.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div className="jv-checkout-field">
-                <label htmlFor="jv-city">City, State &amp; PIN *</label>
-                <input
-                  id="jv-city"
-                  type="text"
-                  required
-                  placeholder="Guwahati, Assam - 781038"
-                  value={formData.cityState}
-                  onChange={(e) => setFormData({ ...formData, cityState: e.target.value })}
-                />
-              </div>
-              <div className="jv-checkout-field">
-                <label htmlFor="jv-address">Delivery Address *</label>
-                <textarea
-                  id="jv-address"
-                  rows={2}
-                  required
-                  placeholder="House/Flat no, Street, Landmark"
-                  value={formData.address}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                />
-              </div>
-              <div className="jv-checkout-field">
-                <label htmlFor="jv-notes">Packaging / Wholesale Notes (Optional)</label>
-                <input
-                  id="jv-notes"
-                  type="text"
-                  placeholder="Custom weight, GST billing, or delivery slot"
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                />
-              </div>
+              {error && <p role="alert" className="text-danger small">{error}</p>}
             </form>
           )}
-
-          {step === "confirmed" && submittedOrder && (
-            <div className="text-center py-4">
-              <div
-                className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
-                style={{
-                  width: 68,
-                  height: 68,
-                  background: "var(--accent-leaf-soft)",
-                  color: "var(--accent-leaf)",
-                }}
-              >
-                <i className="bi bi-check2-circle fs-2" />
-              </div>
-              <span className="jv-eyebrow">Reference #{orderRef}</span>
-              <h3 className="h4 mb-2">Thank you, {submittedOrder.fullName}!</h3>
-              <p className="text-muted small mb-4">
-                Our Jeevika Producer Coordination Desk in Guwahati will confirm dispatch and payment
-                details on <strong>{submittedOrder.phone}</strong>.
-              </p>
-
-              <div
-                className="text-start p-3 rounded-3 mb-4"
-                style={{ background: "var(--bg-cream)", border: "1px solid var(--border-subtle)" }}
-              >
-                <div className="d-flex justify-content-between small mb-1">
-                  <span className="text-muted">Order Type</span>
-                  <strong>{submittedOrder.orderType}</strong>
-                </div>
-                <div className="d-flex justify-content-between small mb-1">
-                  <span className="text-muted">Items</span>
-                  <strong>{submittedOrder.items.length} line(s)</strong>
-                </div>
-                <div className="d-flex justify-content-between small">
-                  <span className="text-muted">Status</span>
-                  <strong className="text-success">Inquiry Submitted</strong>
-                </div>
-              </div>
-
-              <div className="d-grid gap-2">
-                <a
-                  href={`https://wa.me/919613466206?text=${encodeURIComponent(
-                    buildOrderSummaryText(submittedOrder)
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="jv-btn jv-btn-primary"
-                >
-                  <i className="bi bi-whatsapp" />
-                  Send Order via WhatsApp
-                </a>
-                <a
-                  href={`mailto:tinsukiaspicesoiety@gmail.com?subject=${encodeURIComponent(
-                    `Jeevika Order ${orderRef}`
-                  )}&body=${encodeURIComponent(buildOrderSummaryText(submittedOrder))}`}
-                  className="jv-btn jv-btn-outline"
-                >
-                  <i className="bi bi-envelope" />
-                  Send via Email
-                </a>
-              </div>
-            </div>
-          )}
+          {!checkout && cartItems.length > 0 && configError && <p className="text-danger small" role="alert">{configError}</p>}
         </div>
-
-        {step === "bag" && cartItems.length > 0 && (
+        {cartItems.length > 0 && (
           <div className="jv-drawer__footer">
-            <div className="d-flex justify-content-between small mb-3">
-              <span className="text-muted">Total Selected Items</span>
-              <strong>
-                {cartItems.reduce((acc, it) => acc + it.quantity, 0)} item{cartItems.reduce((acc, it) => acc + it.quantity, 0) > 1 ? "s" : ""}
-              </strong>
-            </div>
-            <button
-              type="button"
-              className="jv-btn jv-btn-primary w-100"
-              onClick={() => setStep("checkout")}
-            >
-              Proceed to Order &amp; Dispatch
-              <i className="bi bi-arrow-right" />
-            </button>
-          </div>
-        )}
-
-        {step === "checkout" && (
-          <div className="jv-drawer__footer d-flex gap-2">
-            <button
-              type="button"
-              className="jv-btn jv-btn-outline"
-              onClick={() => setStep("bag")}
-            >
-              Back
-            </button>
-            <button
-              type="submit"
-              form="jv-checkout-form"
-              className="jv-btn jv-btn-gold flex-grow-1"
-            >
-              Confirm Order Request
-            </button>
+            <div className="d-flex justify-content-between small"><span>Items from {sellers.get(selectedSeller) || 'your bag'}</span><strong>{currency.format(subtotal)}</strong></div>
+            {settings && items.length > 0 && <div className="d-flex justify-content-between small"><span>Delivery</span><strong>{shipping ? currency.format(shipping) : 'Free'}</strong></div>}
+            <div className="d-flex justify-content-between mb-3"><strong>Total</strong><strong>{currency.format(total)}</strong></div>
+            {checkout ? (
+              <div className="d-flex gap-2">
+                <button type="button" className="jv-btn jv-btn-outline" disabled={busy} onClick={() => { setCheckout(false); setError(''); }}>Back</button>
+                <button type="submit" form="jv-checkout-form" className="jv-btn jv-btn-gold flex-grow-1" disabled={busy || !items.length || !canPay}>{busy ? 'Placing order…' : 'Place order'}</button>
+              </div>
+            ) : <button type="button" className="jv-btn jv-btn-primary w-100" disabled={!items.length || !canPay} onClick={() => setCheckout(true)}>Proceed to checkout</button>}
+            {settings && !canPay && <p className="small text-muted mt-2 mb-0">Checkout is temporarily unavailable.</p>}
           </div>
         )}
       </aside>
     </div>
   );
-};
-
-export default CartDrawer;
-
+}
