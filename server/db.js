@@ -2,8 +2,12 @@ import mysql from 'mysql2/promise';
 
 export function createDatabase() {
   const url = new URL(process.env.DATABASE_URL || process.env.MYSQL_URL || 'mysql://root@localhost:3306/jeevika');
+  // Railway encrypts service-to-service traffic on its private network.
+  const railwayPrivate = Boolean(process.env.RAILWAY_ENVIRONMENT_ID) &&
+    url.hostname.endsWith('.railway.internal');
   const db = mysql.createPool({
     host: url.hostname,
+    allowPublicKeyRetrieval: railwayPrivate,
     port: Number(url.port || 3306),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
